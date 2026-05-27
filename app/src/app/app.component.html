@@ -1,0 +1,665 @@
+<div class="layout">
+
+  <!-- ── Header ─────────────────────────────────────────────── -->
+  <header class="header">
+    <div class="header__inner">
+
+      <div class="header__brand">
+        <!-- Sidebar toggle -->
+        <button
+          class="btn-icon"
+          (click)="toggleSidebar()"
+          [class.btn-icon--active]="sidebarOpen()"
+          title="Sesión actual"
+          aria-label="Alternar panel de sesión"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="3" y1="6" x2="21" y2="6"/>
+            <line x1="3" y1="12" x2="21" y2="12"/>
+            <line x1="3" y1="18" x2="15" y2="18"/>
+          </svg>
+        </button>
+        <div class="header__title-group">
+          <span class="header__title">{{ ui.title }}</span>
+          <span class="header__kicker">{{ ui.kicker }}</span>
+        </div>
+      </div>
+
+      <div class="header__actions">
+        <!-- Settings toggle -->
+        <button
+          class="btn-ghost"
+          (click)="toggleSettings()"
+          [class.btn-ghost--active]="settingsOpen()"
+          title="Configuración"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          {{ selectedModelLabel() }}
+        </button>
+
+        @if (hasMessages()) {
+          <button class="btn-ghost btn-ghost--new" (click)="clearChat()" title="Nueva conversación">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 5v14M5 12h14"/>
+            </svg>
+            Nueva entrevista
+          </button>
+        }
+      </div>
+    </div>
+
+    <!-- Settings panel -->
+    @if (settingsOpen()) {
+      <div class="settings-panel">
+
+        <!-- Model -->
+        <div class="settings-panel__row">
+          <label class="settings-panel__label" for="model-select">Modelo</label>
+          <select
+            id="model-select"
+            class="settings-panel__select"
+            [value]="selectedModelId()"
+            (change)="selectedModelId.set($any($event.target).value)"
+          >
+            @for (model of models; track model.id) {
+              <option [value]="model.id" [selected]="model.id === selectedModelId()">
+                {{ model.label }}
+              </option>
+            }
+          </select>
+        </div>
+
+        <!-- Max tokens -->
+        <div class="settings-panel__row">
+          <label class="settings-panel__label" for="max-tokens">
+            Tokens máx.
+            <span class="settings-panel__value">{{ maxTokens() }}</span>
+          </label>
+          <input
+            id="max-tokens"
+            type="range"
+            class="settings-panel__range"
+            min="256"
+            max="4096"
+            step="256"
+            [value]="maxTokens()"
+            (input)="maxTokens.set(+$any($event.target).value)"
+          />
+        </div>
+
+        <!-- Num results -->
+        <div class="settings-panel__row">
+          <label class="settings-panel__label" for="num-results">
+            Fragmentos recuperados
+            <span class="settings-panel__value">{{ numResults() }}</span>
+          </label>
+          <input
+            id="num-results"
+            type="range"
+            class="settings-panel__range"
+            min="5"
+            max="100"
+            step="5"
+            [value]="numResults()"
+            (input)="numResults.set(+$any($event.target).value)"
+          />
+        </div>
+
+        <!-- ── Filters ──────────────────────────────────── -->
+        <div class="settings-panel__section-title">
+          Filtros de recuperación
+          @if (hasActiveFilters()) {
+            <button class="settings-panel__clear-btn" (click)="clearFilters()">Limpiar</button>
+          }
+        </div>
+
+        <!-- Ring filter -->
+        <div class="settings-panel__row">
+          <label class="settings-panel__label" for="filter-ring">Anillo</label>
+          <select
+            id="filter-ring"
+            class="settings-panel__select"
+            [value]="filterRing()"
+            (change)="filterRing.set($any($event.target).value)"
+          >
+            <option value="">Todos</option>
+            @for (ring of filterOptions.rings; track ring) {
+              <option [value]="ring" [selected]="ring === filterRing()">{{ ring }}</option>
+            }
+          </select>
+        </div>
+
+        <!-- Quadrant filter -->
+        <div class="settings-panel__row">
+          <label class="settings-panel__label" for="filter-quadrant">Cuadrante</label>
+          <select
+            id="filter-quadrant"
+            class="settings-panel__select"
+            [value]="filterQuadrant()"
+            (change)="filterQuadrant.set($any($event.target).value)"
+          >
+            <option value="">Todos</option>
+            @for (q of filterOptions.quadrants; track q) {
+              <option [value]="q" [selected]="q === filterQuadrant()">{{ q }}</option>
+            }
+          </select>
+        </div>
+
+        <!-- Editions filter -->
+        <div class="settings-panel__row settings-panel__row--wrap">
+          <label class="settings-panel__label">Ediciones</label>
+          <div class="settings-panel__chips">
+            @for (ed of filterOptions.editions; track ed) {
+              <button
+                class="chip"
+                [class.chip--active]="isEditionSelected(ed)"
+                (click)="toggleEdition(ed)"
+              >{{ ed }}</button>
+            }
+          </div>
+        </div>
+
+        <!-- ── System Prompt ─────────────────────────────── -->
+        <div class="settings-panel__section-title">
+          System Prompt
+        </div>
+
+        <div class="settings-panel__row">
+          <label class="settings-panel__label" for="system-prompt">
+            Prompt del sistema
+          </label>
+          <textarea
+            id="system-prompt"
+            class="settings-panel__textarea"
+            [value]="systemPrompt()"
+            (input)="systemPrompt.set($any($event.target).value)"
+            rows="12"
+            placeholder="Instrucciones del sistema para el modelo…"
+          ></textarea>
+        </div>
+
+      </div>
+    }
+  </header>
+
+  <!-- ── Workspace: sidebar + content ──────────────────────── -->
+  <div class="workspace">
+
+    <!-- Session sidebar -->
+    @if (sidebarOpen()) {
+      <aside class="sidebar">
+        <div class="sidebar__header">
+          <span class="sidebar__title">Sesión activa</span>
+          @if (sessionId()) {
+            <span class="sidebar__id">{{ shortSessionId() }}</span>
+          } @else {
+            <span class="sidebar__id sidebar__id--empty">sin iniciar</span>
+          }
+        </div>
+
+        @if (sessionQuestions().length > 0) {
+          <ol class="sidebar__questions">
+            @for (q of sessionQuestions(); track $index) {
+              <li class="sidebar__question" (click)="scrollToQuestion($index)" title="Ir a esta pregunta">
+                <span class="sidebar__q-num">{{ $index + 1 }}</span>
+                <span class="sidebar__q-text">{{ q }}</span>
+              </li>
+            }
+          </ol>
+        } @else {
+          <p class="sidebar__empty">No hay preguntas en esta sesión.</p>
+        }
+
+        <!-- ── Base de conocimiento ──────────────────────────── -->
+        <div class="sidebar__kb-section">
+          <span class="sidebar__section-label">Base de conocimiento</span>
+          <button class="sidebar__source-btn" (click)="openSourcesView()" title="Ver documentos indexados">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+            </svg>
+            Ver fuentes
+          </button>
+          <button class="sidebar__source-btn sidebar__source-btn--add" (click)="openUploadModal()" title="Subir nuevo documento">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            Nuevo documento
+          </button>
+        </div>
+
+        <div class="sidebar__actions">
+          @if (sessionId() && !isLoading()) {
+            <button class="sidebar__action-btn sidebar__action-btn--pdf" (click)="generatePdf()" title="Generar PDF de la entrevista">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="16" y1="13" x2="8" y2="13"/>
+                <line x1="16" y1="17" x2="8" y2="17"/>
+              </svg>
+              Generar PDF
+            </button>
+            <button class="sidebar__action-btn sidebar__action-btn--finalize" (click)="finalizeInterview()" title="Generar informe ejecutivo">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="9 11 12 14 22 4"/>
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+              </svg>
+              Finalizar entrevista
+            </button>
+          }
+
+          @if (hasMessages()) {
+            <button class="sidebar__reset" (click)="clearChat()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 5v14M5 12h14"/>
+              </svg>
+              Nueva entrevista
+            </button>
+          }
+        </div>
+      </aside>
+    }
+
+    <!-- Main content -->
+    <div class="workspace__main">
+
+      <!-- ── Messages / Welcome ─────────────────────────── -->
+      <main class="main">
+
+        @if (!hasMessages()) {
+          <!-- Welcome screen -->
+          <div class="welcome">
+            <div class="welcome__masthead">
+              <span class="welcome__icon">{{ ui.icon }}</span>
+              <div>
+                <h1 class="welcome__heading">{{ ui.title }}</h1>
+                <p class="welcome__byline">{{ ui.subtitle }}</p>
+              </div>
+            </div>
+            <hr class="welcome__rule" />
+            <div class="examples">
+              <p class="examples__label">Preguntas de ejemplo</p>
+              <div class="examples__grid">
+                @for (ex of examples; track ex) {
+                  <button class="example-card" (click)="useExample(ex)">
+                    {{ ex }}
+                  </button>
+                }
+              </div>
+            </div>
+          </div>
+
+        } @else {
+          <!-- Interview transcript -->
+          <div class="messages" #messagesContainer>
+
+            <!-- Print-only newspaper header -->
+            <div class="print-header">
+              <div class="print-header__kicker">{{ ui.kicker }}</div>
+              <h1 class="print-header__title">{{ ui.title }}</h1>
+              <div class="print-header__meta">
+                Sesión: {{ shortSessionId() }}&nbsp;&nbsp;|&nbsp;&nbsp;{{ printDate() }}
+              </div>
+              <hr class="print-header__rule"/>
+            </div>
+
+            @for (msg of messages(); track msg.id) {
+
+              <!-- Question (user) -->
+              @if (msg.role === 'user') {
+                <div class="msg msg--question">
+                  <div class="msg__q-label">P.</div>
+                  <div class="msg__q-text">{{ msg.content }}</div>
+                </div>
+              }
+
+              <!-- Response (assistant) -->
+              @if (msg.role === 'assistant') {
+                <div class="msg msg--response">
+                  <div class="msg__r-label">R.</div>
+                  <div class="msg__body">
+
+                    @if (msg.loading) {
+                      <div class="msg__loading">
+                        <span class="loading-label">Generando respuesta</span>
+                        <span class="dots">
+                          <span></span><span></span><span></span>
+                        </span>
+                      </div>
+                    } @else {
+                      <div
+                        class="msg__prose"
+                        [class.msg__prose--error]="msg.error"
+                        [innerHTML]="renderContent(msg.content)"
+                      ></div>
+
+                      <!-- Citations -->
+                      @if (msg.citations && msg.citations.length > 0) {
+                        <div class="citations">
+                          <button
+                            class="citations__toggle"
+                            (click)="toggleCitations(msg.id)"
+                            [attr.aria-expanded]="msg.showCitations"
+                          >
+                            <svg class="citations__icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                              <polyline points="14 2 14 8 20 8"/>
+                              <line x1="16" y1="13" x2="8" y2="13"/>
+                              <line x1="16" y1="17" x2="8" y2="17"/>
+                              <polyline points="10 9 9 9 8 9"/>
+                            </svg>
+                            {{ msg.citations.length }}
+                            {{ msg.citations.length === 1 ? 'referencia' : 'referencias' }}
+                            <svg
+                              class="citations__chevron"
+                              [class.citations__chevron--open]="msg.showCitations"
+                              width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                            >
+                              <polyline points="6 9 12 15 18 9"/>
+                            </svg>
+                          </button>
+
+                          @if (msg.showCitations) {
+                            <div class="citations__list">
+                              @for (cit of msg.citations; track $index) {
+                                <div class="citation">
+                                  <div class="citation__header">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                      <polyline points="14 2 14 8 20 8"/>
+                                    </svg>
+                                    <span class="citation__label">{{ getDocumentLabel(cit.source) }}</span>
+                                  </div>
+                                  @if (cit.text) {
+                                    <p class="citation__excerpt">{{ cit.text }}</p>
+                                  }
+                                </div>
+                              }
+                            </div>
+                          }
+                        </div>
+                      }
+                    }
+
+                  </div>
+                </div>
+              }
+
+            }
+          </div>
+        }
+
+      </main>
+
+      <!-- ── Input bar ──────────────────────────────────── -->
+      <footer class="footer">
+        <div class="input-wrap">
+          <textarea
+            #inputTextarea
+            class="input-wrap__textarea"
+            [(ngModel)]="inputValue"
+            (keydown)="onKeydown($event)"
+            (input)="autoResize($event)"
+            placeholder="Escribe tu pregunta…"
+            rows="1"
+            [disabled]="isLoading()"
+            aria-label="Pregunta"
+          ></textarea>
+          <button
+            class="input-wrap__send"
+            (click)="sendMessage()"
+            [disabled]="!inputValue.trim() || isLoading()"
+            aria-label="Enviar"
+          >
+            @if (isLoading()) {
+              <span class="spinner"></span>
+            } @else {
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+              </svg>
+            }
+          </button>
+        </div>
+        <p class="footer__disclaimer">{{ ui.disclaimer }}</p>
+      </footer>
+
+    </div><!-- /.workspace__main -->
+  </div><!-- /.workspace -->
+
+</div><!-- /.layout -->
+
+<!-- ── Ver fuentes modal ──────────────────────────────────────── -->
+@if (showSourcesView()) {
+  <div class="summary-overlay" (click)="showSourcesView.set(false)">
+    <div class="summary-modal summary-modal--sources" (click)="$event.stopPropagation()">
+
+      <div class="summary-modal__header">
+        <div class="summary-modal__title-group">
+          <span class="summary-modal__kicker">Base de conocimiento</span>
+          <h2 class="summary-modal__title">Fuentes indexadas</h2>
+        </div>
+        <div class="summary-modal__header-actions">
+          <button class="sidebar__source-btn sidebar__source-btn--add" (click)="openUploadModal()" title="Subir nuevo documento">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            Nuevo documento
+          </button>
+          <button class="summary-modal__close" (click)="showSourcesView.set(false)" aria-label="Cerrar">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="summary-modal__body">
+        @if (sourcesLoading()) {
+          <div class="summary-modal__loading">
+            <span class="loading-label">Cargando fuentes</span>
+            <span class="dots"><span></span><span></span><span></span></span>
+          </div>
+        } @else if (sourcesError()) {
+          <p class="sources-feedback sources-feedback--error">{{ sourcesError() }}</p>
+          <button class="btn-ghost" style="margin-top:12px" (click)="loadSources()">Reintentar</button>
+        } @else if (sources().length === 0) {
+          <p class="sources-feedback">No hay documentos indexados todavía.</p>
+        } @else {
+
+          @if (corpusDocs().length > 0) {
+            <div class="sources-group">
+              <h3 class="sources-group__title">Corpus original</h3>
+              <div class="sources-list">
+                @for (doc of corpusDocs(); track doc.key) {
+                  <div class="source-item">
+                    <svg class="source-item__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                      <polyline points="14 2 14 8 20 8"/>
+                    </svg>
+                    <div class="source-item__info">
+                      <span class="source-item__name">{{ doc.filename }}</span>
+                      @if (doc.folder) {
+                        <span class="source-item__folder">{{ doc.folder }}</span>
+                      }
+                    </div>
+                    <div class="source-item__meta">
+                      <span>{{ formatFileSize(doc.size_bytes) }}</span>
+                      <span>{{ formatDate(doc.last_modified) }}</span>
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
+          @if (uploadedDocs().length > 0) {
+            <div class="sources-group">
+              <h3 class="sources-group__title">Subidos manualmente</h3>
+              <div class="sources-list">
+                @for (doc of uploadedDocs(); track doc.key) {
+                  <div class="source-item">
+                    <svg class="source-item__icon source-item__icon--upload" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                      <polyline points="17 8 12 3 7 8"/>
+                      <line x1="12" y1="3" x2="12" y2="15"/>
+                    </svg>
+                    <div class="source-item__info">
+                      <span class="source-item__name">{{ doc.filename }}</span>
+                    </div>
+                    <div class="source-item__meta">
+                      <span>{{ formatFileSize(doc.size_bytes) }}</span>
+                      <span>{{ formatDate(doc.last_modified) }}</span>
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
+        }
+      </div>
+
+    </div>
+  </div>
+}
+
+<!-- ── Nuevo documento modal ──────────────────────────────────── -->
+@if (showUploadModal()) {
+  <div class="summary-overlay" (click)="showUploadModal.set(false)">
+    <div class="summary-modal summary-modal--upload" (click)="$event.stopPropagation()">
+
+      <div class="summary-modal__header">
+        <div class="summary-modal__title-group">
+          <span class="summary-modal__kicker">Base de conocimiento</span>
+          <h2 class="summary-modal__title">Nuevo documento</h2>
+        </div>
+        <button class="summary-modal__close" (click)="showUploadModal.set(false)" aria-label="Cerrar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="summary-modal__body upload-body">
+
+        @switch (uploadState()) {
+
+          @case ('idle') {
+            <label class="upload-drop">
+              <input type="file" accept=".pdf,.txt,.md,.html,.docx" (change)="onFileSelected($event)" hidden>
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+              <span class="upload-drop__label">Selecciona un fichero</span>
+              <span class="upload-drop__hint">PDF, TXT, MD, HTML, DOCX</span>
+            </label>
+          }
+
+          @case ('uploading') {
+            <div class="upload-status">
+              <p class="upload-status__label">Subiendo fichero a S3...</p>
+              <div class="upload-progress">
+                <div class="upload-progress__fill" [style.width.%]="uploadProgress()"></div>
+              </div>
+              <span class="upload-status__pct">{{ uploadProgress() }}%</span>
+            </div>
+          }
+
+          @case ('indexing') {
+            <div class="upload-status">
+              <div class="summary-modal__loading">
+                <span class="loading-label">{{ ingestStatus() }}</span>
+                <span class="dots"><span></span><span></span><span></span></span>
+              </div>
+              <p class="upload-status__hint">Bedrock KB puede tardar 1–3 minutos en procesar el documento.</p>
+            </div>
+          }
+
+          @case ('done') {
+            <div class="upload-status upload-status--done">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                <polyline points="22 4 12 14.01 9 11.01"/>
+              </svg>
+              <p>Documento indexado correctamente.</p>
+              <p class="upload-status__hint">Ya puedes hacer preguntas sobre él.</p>
+              <button class="btn-ghost btn-ghost--new" (click)="showUploadModal.set(false)">Cerrar</button>
+            </div>
+          }
+
+          @case ('error') {
+            <div class="upload-status upload-status--error">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="12" y1="8" x2="12" y2="12"/>
+                <line x1="12" y1="16" x2="12.01" y2="16"/>
+              </svg>
+              <p>{{ uploadError() }}</p>
+              <button class="btn-ghost" (click)="uploadState.set('idle')">Reintentar</button>
+            </div>
+          }
+
+        }
+      </div>
+
+    </div>
+  </div>
+}
+
+<!-- ── Executive summary modal ────────────────────────────────── -->
+@if (showSummaryView()) {
+  <div class="summary-overlay" (click)="closeSummaryView()">
+    <div class="summary-modal" (click)="$event.stopPropagation()">
+
+      <div class="summary-modal__header">
+        <div class="summary-modal__title-group">
+          <span class="summary-modal__kicker">{{ ui.kicker }}</span>
+          <h2 class="summary-modal__title">Informe de Entrevista</h2>
+        </div>
+        <button class="summary-modal__close" (click)="closeSummaryView()" aria-label="Cerrar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="summary-modal__body">
+        @if (summaryLoading()) {
+          <div class="summary-modal__loading">
+            <span class="loading-label">Generando informe ejecutivo</span>
+            <span class="dots"><span></span><span></span><span></span></span>
+          </div>
+        } @else if (interviewSummary()) {
+          <div
+            class="summary-modal__content msg__prose"
+            [innerHTML]="renderContent(interviewSummary()!)"
+          ></div>
+        }
+      </div>
+
+      @if (!summaryLoading() && interviewSummary()) {
+        <div class="summary-modal__footer">
+          <button class="btn-ghost" (click)="printSummary()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="6 9 6 2 18 2 18 9"/>
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+              <rect x="6" y="14" width="12" height="8"/>
+            </svg>
+            Imprimir
+          </button>
+          <button class="btn-ghost btn-ghost--new" (click)="closeSummaryView()">Cerrar</button>
+        </div>
+      }
+
+    </div>
+  </div>
+}
